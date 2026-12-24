@@ -67,6 +67,12 @@
       return;
     }
 
+    const pluginsToRegister = [MorphSVGPlugin, DrawSVGPlugin, MotionPathPlugin, Physics2DPlugin];
+    if (typeof RoughEase !== "undefined") {
+      pluginsToRegister.push(RoughEase);
+    }
+    gsap.registerPlugin(...pluginsToRegister);
+
     MorphSVGPlugin.convertToPath("polygon");
 
     const sparkle = document.querySelector("#sparkle-tree-stage .sparkle");
