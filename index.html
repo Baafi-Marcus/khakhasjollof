@@ -21,16 +21,23 @@
 <body data-stage="closed" data-tree="sparkle">
 
   <main class="experience">
-    <!-- Top Brand Header -->
-    <header class="brand-header">
-      <div class="logo-ring">
-        <img src="./assets/logo.jpeg" alt="Khakha's Jollof Logo" class="brand-logo" />
-      </div>
-      <div class="brand-titles">
-        <span class="season-pill">Season's Greetings</span>
-        <h1 class="brand-title">Khakha's Jollof</h1>
-      </div>
-    </header>
+    <!-- Top Brand Header + Christmas Song Toggle -->
+    <div class="top-bar">
+      <header class="brand-header">
+        <div class="logo-ring">
+          <img src="./assets/logo.jpeg" alt="Khakha's Jollof Logo" class="brand-logo" />
+        </div>
+        <div class="brand-titles">
+          <span class="season-pill">Season's Greetings</span>
+          <h1 class="brand-title">Khakha's Jollof</h1>
+        </div>
+      </header>
+
+      <button id="music-toggle" class="music-btn" type="button" aria-pressed="false" aria-label="Play or pause Christmas song">
+        <span class="music-icon" aria-hidden="true">🎵</span>
+        <span id="music-label">Play Song</span>
+      </button>
+    </div>
 
     <!-- Main Stage: Left = Envelope / Opened Card, Right = Automatic Christmas Trees -->
     <div class="main-stage">

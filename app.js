@@ -13,6 +13,8 @@
   const lightboxClose = document.getElementById("lightbox-close");
   const shareBtn = document.getElementById("share-btn");
   const toastEl = document.getElementById("toast");
+  const musicToggleBtn = document.getElementById("music-toggle");
+  const musicLabelEl = document.getElementById("music-label");
 
   let sparkleMasterTl = null;
   let openTransitionTimer = null;
@@ -256,6 +258,9 @@
 
   function openEnvelope() {
     if (openTransitionTimer) clearTimeout(openTransitionTimer);
+    if (typeof window.startChristmasSongIfAllowed === "function") {
+      window.startChristmasSongIfAllowed();
+    }
     envelope.classList.add("open");
     envelope.classList.remove("close");
 
@@ -338,7 +343,201 @@
     }
   });
 
+  /* =========================================================
+     5. CHRISTMAS MUSIC-BOX PLAYER (WEB AUDIO API)
+     ========================================================= */
+  function initChristmasMusic() {
+    if (!musicToggleBtn || !musicLabelEl) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      musicToggleBtn.style.display = "none";
+      return;
+    }
+
+    // [melodyMidi (0 = rest), durationInSeconds, optionalBassMidi]
+    const b3 = 0.46; // 3/4 waltz beat (~130 BPM)
+    const b4 = 0.44; // 4/4 cheerful beat (~136 BPM)
+    const playlist = [
+      // "We Wish You a Merry Christmas" (C Major)
+      [67, b3, 48],
+      [72, b3, 48], [72, b3 * 0.5], [74, b3 * 0.5], [72, b3 * 0.5], [71, b3 * 0.5],
+      [69, b3, 53], [69, b3], [69, b3],
+      [74, b3, 50], [74, b3 * 0.5], [76, b3 * 0.5], [74, b3 * 0.5], [72, b3 * 0.5],
+      [71, b3, 55], [67, b3], [67, b3],
+      [76, b3, 48], [76, b3 * 0.5], [77, b3 * 0.5], [76, b3 * 0.5], [74, b3 * 0.5],
+      [72, b3, 57], [69, b3], [67, b3 * 0.5], [67, b3 * 0.5],
+      [69, b3, 53], [74, b3, 55], [71, b3],
+      [72, b3 * 2, 48], [0, b3],
+
+      [67, b3],
+      [72, b3, 48], [72, b3], [72, b3],
+      [71, b3 * 2, 55], [71, b3],
+      [72, b3, 57], [71, b3], [69, b3],
+      [67, b3 * 2, 55], [74, b3],
+      [76, b3, 48], [74, b3], [72, b3],
+      [79, b3, 55], [67, b3], [67, b3 * 0.5], [67, b3 * 0.5],
+      [69, b3, 53], [74, b3, 55], [71, b3],
+      [72, b3 * 2, 48], [0, b3 * 1.4],
+
+      // "Jingle Bells" Chorus (C Major)
+      [76, b4, 48], [76, b4], [76, b4 * 2],
+      [76, b4, 48], [76, b4], [76, b4 * 2],
+      [76, b4, 48], [79, b4], [72, b4 * 1.5], [74, b4 * 0.5],
+      [76, b4 * 4, 48],
+      [77, b4, 53], [77, b4], [77, b4 * 1.5], [77, b4 * 0.5],
+      [77, b4, 48], [76, b4], [76, b4], [76, b4 * 0.5], [76, b4 * 0.5],
+      [76, b4, 55], [74, b4], [74, b4], [76, b4],
+      [74, b4 * 2, 55], [79, b4 * 2],
+      [76, b4, 48], [76, b4], [76, b4 * 2],
+      [76, b4, 48], [76, b4], [76, b4 * 2],
+      [76, b4, 48], [79, b4], [72, b4 * 1.5], [74, b4 * 0.5],
+      [76, b4 * 4, 48],
+      [77, b4, 53], [77, b4], [77, b4 * 1.5], [77, b4 * 0.5],
+      [77, b4, 48], [76, b4], [76, b4], [76, b4 * 0.5], [76, b4 * 0.5],
+      [79, b4, 55], [79, b4], [77, b4], [74, b4],
+      [72, b4 * 3, 48], [0, b4 * 1.8],
+    ];
+
+    let ctx = null;
+    let masterGain = null;
+    let isPlaying = false;
+    let userPaused = false;
+    let noteIndex = 0;
+    let nextNoteTime = 0;
+    let schedulerTimer = null;
+
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function ensureContext() {
+      if (ctx) return;
+      ctx = new AudioCtx();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 0.28;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 2600;
+
+      const delay = ctx.createDelay();
+      delay.delayTime.value = 0.22;
+      const delayFeedback = ctx.createGain();
+      delayFeedback.gain.value = 0.18;
+
+      filter.connect(masterGain);
+      filter.connect(delay);
+      delay.connect(delayFeedback);
+      delayFeedback.connect(delay);
+      delay.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      // Expose filter target
+      masterGain._input = filter;
+    }
+
+    function playBell(midi, time, duration, volume, isBass) {
+      if (!ctx || !masterGain || midi <= 0) return;
+      const freq = midiToFreq(midi);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const noteGain = ctx.createGain();
+
+      osc1.type = isBass ? "triangle" : "sine";
+      osc1.frequency.setValueAtTime(freq, time);
+
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(freq * 2, time);
+
+      const overtoneGain = ctx.createGain();
+      overtoneGain.gain.value = isBass ? 0.08 : 0.22;
+
+      noteGain.gain.setValueAtTime(0.0001, time);
+      noteGain.gain.linearRampToValueAtTime(volume, time + 0.015);
+      noteGain.gain.exponentialRampToValueAtTime(0.0008, time + Math.max(duration * 1.15, 0.35));
+
+      osc1.connect(noteGain);
+      osc2.connect(overtoneGain);
+      overtoneGain.connect(noteGain);
+      noteGain.connect(masterGain._input);
+
+      osc1.start(time);
+      osc2.start(time);
+      const stopAt = time + Math.max(duration * 1.25, 0.45);
+      osc1.stop(stopAt);
+      osc2.stop(stopAt);
+    }
+
+    function scheduler() {
+      if (!isPlaying || !ctx) return;
+      while (nextNoteTime < ctx.currentTime + 0.18) {
+        const [melody, dur, bass] = playlist[noteIndex];
+        if (melody > 0) playBell(melody, nextNoteTime, dur, 0.34, false);
+        if (bass) playBell(bass, nextNoteTime, dur * 2.2, 0.18, true);
+        nextNoteTime += dur;
+        noteIndex = (noteIndex + 1) % playlist.length;
+      }
+      schedulerTimer = setTimeout(scheduler, 60);
+    }
+
+    function updateButtonUI() {
+      musicToggleBtn.classList.toggle("is-playing", isPlaying);
+      musicToggleBtn.setAttribute("aria-pressed", String(isPlaying));
+      musicLabelEl.textContent = isPlaying ? "Music On" : "Play Song";
+    }
+
+    async function startMusic() {
+      ensureContext();
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+      }
+      if (isPlaying) return;
+      isPlaying = true;
+      userPaused = false;
+      nextNoteTime = ctx.currentTime + 0.05;
+      updateButtonUI();
+      scheduler();
+    }
+
+    function stopMusic(byUser) {
+      isPlaying = false;
+      if (byUser) userPaused = true;
+      if (schedulerTimer) {
+        clearTimeout(schedulerTimer);
+        schedulerTimer = null;
+      }
+      if (ctx && ctx.state === "running") {
+        ctx.suspend();
+      }
+      updateButtonUI();
+    }
+
+    musicToggleBtn.addEventListener("click", () => {
+      if (isPlaying) {
+        stopMusic(true);
+      } else {
+        startMusic();
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && isPlaying) {
+        stopMusic(false);
+      } else if (!document.hidden && !userPaused && document.body.getAttribute("data-stage") === "opened") {
+        startMusic();
+      }
+    });
+
+    window.startChristmasSongIfAllowed = () => {
+      if (!userPaused && !isPlaying) {
+        startMusic();
+      }
+    };
+  }
+
   buildSpiralTree();
   initSparkleTree();
   scheduleNextAutoSwitch();
+  initChristmasMusic();
 })();
