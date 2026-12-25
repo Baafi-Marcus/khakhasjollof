@@ -14,7 +14,7 @@
   const shareBtn = document.getElementById("share-btn");
   const toastEl = document.getElementById("toast");
   const musicToggleBtn = document.getElementById("music-toggle");
-  const musicLabelEl = document.getElementById("music-label");
+  const musicIconEl = document.getElementById("music-icon");
 
   let sparkleMasterTl = null;
   let openTransitionTimer = null;
@@ -347,7 +347,7 @@
      5. CHRISTMAS MUSIC-BOX PLAYER (WEB AUDIO API)
      ========================================================= */
   function initChristmasMusic() {
-    if (!musicToggleBtn || !musicLabelEl) return;
+    if (!musicToggleBtn || !musicIconEl) return;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) {
       musicToggleBtn.style.display = "none";
@@ -482,17 +482,28 @@
     }
 
     function updateButtonUI() {
-      musicToggleBtn.classList.toggle("is-playing", isPlaying);
-      musicToggleBtn.setAttribute("aria-pressed", String(isPlaying));
-      musicLabelEl.textContent = isPlaying ? "Music On" : "Play Song";
+      if (hasStartedOnce) {
+        musicToggleBtn.classList.add("is-visible");
+      }
+      musicToggleBtn.classList.toggle("is-muted", !isPlaying);
+      musicToggleBtn.setAttribute("aria-pressed", String(!isPlaying));
+      musicToggleBtn.setAttribute("aria-label", isPlaying ? "Mute Christmas song" : "Unmute Christmas song");
+      musicIconEl.textContent = isPlaying ? "🔊" : "🔇";
     }
+
+    let hasStartedOnce = false;
 
     async function startMusic() {
       ensureContext();
       if (ctx.state === "suspended") {
-        await ctx.resume();
+        try {
+          await ctx.resume();
+        } catch (_) {
+          return;
+        }
       }
-      if (isPlaying) return;
+      if (ctx.state !== "running" || isPlaying) return;
+      hasStartedOnce = true;
       isPlaying = true;
       userPaused = false;
       nextNoteTime = ctx.currentTime + 0.05;
@@ -513,7 +524,8 @@
       updateButtonUI();
     }
 
-    musicToggleBtn.addEventListener("click", () => {
+    musicToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       if (isPlaying) {
         stopMusic(true);
       } else {
@@ -521,10 +533,21 @@
       }
     });
 
+    // Auto-start as soon as the browser permits (immediately if allowed, or on very first tap anywhere)
+    function handleFirstInteraction(e) {
+      if (e.target && musicToggleBtn.contains(e.target)) return;
+      if (!userPaused && !isPlaying) {
+        startMusic();
+      }
+    }
+
+    document.addEventListener("pointerdown", handleFirstInteraction, { passive: true });
+    document.addEventListener("keydown", handleFirstInteraction, { passive: true });
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && isPlaying) {
         stopMusic(false);
-      } else if (!document.hidden && !userPaused && document.body.getAttribute("data-stage") === "opened") {
+      } else if (!document.hidden && !userPaused && hasStartedOnce) {
         startMusic();
       }
     });
@@ -534,6 +557,9 @@
         startMusic();
       }
     };
+
+    // Attempt immediate autoplay for browsers that permit it
+    startMusic();
   }
 
   buildSpiralTree();

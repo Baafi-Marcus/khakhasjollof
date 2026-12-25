@@ -21,23 +21,16 @@
 <body data-stage="closed" data-tree="sparkle">
 
   <main class="experience">
-    <!-- Top Brand Header + Christmas Song Toggle -->
-    <div class="top-bar">
-      <header class="brand-header">
-        <div class="logo-ring">
-          <img src="./assets/logo.jpeg" alt="Khakha's Jollof Logo" class="brand-logo" />
-        </div>
-        <div class="brand-titles">
-          <span class="season-pill">Season's Greetings</span>
-          <h1 class="brand-title">Khakha's Jollof</h1>
-        </div>
-      </header>
-
-      <button id="music-toggle" class="music-btn" type="button" aria-pressed="false" aria-label="Play or pause Christmas song">
-        <span class="music-icon" aria-hidden="true">🎵</span>
-        <span id="music-label">Play Song</span>
-      </button>
-    </div>
+    <!-- Top Brand Header -->
+    <header class="brand-header">
+      <div class="logo-ring">
+        <img src="./assets/logo.jpeg" alt="Khakha's Jollof Logo" class="brand-logo" />
+      </div>
+      <div class="brand-titles">
+        <span class="season-pill">Season's Greetings</span>
+        <h1 class="brand-title">Khakha's Jollof</h1>
+      </div>
+    </header>
 
     <!-- Main Stage: Left = Envelope / Opened Card, Right = Automatic Christmas Trees -->
     <div class="main-stage">
@@ -226,6 +219,11 @@
       </aside>
     </div>
   </main>
+
+  <!-- Discreet Floating Mute/Unmute Icon (appears automatically once music starts) -->
+  <button id="music-toggle" class="music-fab" type="button" aria-pressed="false" aria-label="Mute Christmas song" title="Mute / Unmute Christmas song">
+    <span id="music-icon" aria-hidden="true">🔊</span>
+  </button>
 
   <!-- Full-Screen Flyer Lightbox -->
   <div id="flyer-lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-label="Full Flyer Preview">
